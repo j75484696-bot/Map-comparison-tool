@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Stack Comparison</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .upload-section {
+            margin-bottom: 30px;
+        }
+
+        .upload-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        .upload-box {
+            flex: 1;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .comparison-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            overflow: hidden;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .comparison-container.active {
+            display: block;
+        }
+
+        .image-wrapper {
+            position: relative;
+            width: 100%;
+            height: 600px;
+        }
+
+        .bottom-image, .top-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .top-image {
+            clip-path: inset(0 0 50% 0);
+        }
+
+        .slider-container {
+            margin-top: 20px;
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        .slider-label {
+            margin-bottom: 10px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+            border: none;
+        }
+
+        .instructions {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+
+        .instructions p {
+            margin-bottom: 8px;
+            color: #2e7d32;
+        }
+
+        .divider-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #4CAF50;
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📍 Image Stack Comparison Tool</h1>
+        
+        <div class="instructions">
+            <p><strong>Instructions:</strong></p>
+            <p>1. Upload the bottom image (e.g., satellite view)</p>
+            <p>2. Upload the top image (e.g., map view)</p>
+            <p>3. Use the slider to move the top image up or down to reveal the bottom image</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-row">
+                <div class="upload-box">
+                    <label for="bottomImage">Bottom Image (Satellite):</label>
+                    <input type="file" id="bottomImage" accept="image/*">
+                </div>
+                <div class="upload-box">
+                    <label for="topImage">Top Image (Map):</label>
+                    <input type="file" id="topImage" accept="image/*">
+                </div>
+            </div>
+        </div>
+
+        <div class="comparison-container" id="comparisonContainer">
+            <div class="image-wrapper">
+                <img id="bottomImg" class="bottom-image" alt="Bottom image">
+                <img id="topImg" class="top-image" alt="Top image">
+                <div class="divider-line" id="dividerLine"></div>
+            </div>
+            
+            <div class="slider-container">
+                <div class="slider-label">
+                    <strong>Slide to reveal:</strong> <span id="percentageLabel">50%</span>
+                </div>
+                <input type="range" id="revealSlider" min="0" max="100" value="50">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const bottomImageInput = document.getElementById('bottomImage');
+        const topImageInput = document.getElementById('topImage');
+        const bottomImg = document.getElementById('bottomImg');
+        const topImg = document.getElementById('topImg');
+        const comparisonContainer = document.getElementById('comparisonContainer');
+        const revealSlider = document.getElementById('revealSlider');
+        const percentageLabel = document.getElementById('percentageLabel');
+        const dividerLine = document.getElementById('dividerLine');
+
+        let bottomImageLoaded = false;
+        let topImageLoaded = false;
+
+        // Handle bottom image upload
+        bottomImageInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    bottomImg.src = event.target.result;
+                    bottomImageLoaded = true;
+                    checkAndShowComparison();
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Handle top image upload
+        topImageInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    topImg.src = event.target.result;
+                    topImageLoaded = true;
+                    checkAndShowComparison();
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Show comparison when both images are loaded
+        function checkAndShowComparison() {
+            if (bottomImageLoaded && topImageLoaded) {
+                comparisonContainer.classList.add('active');
+                updateReveal(50);
+            }
+        }
+
+        // Handle slider movement
+        revealSlider.addEventListener('input', function(e) {
+            const value = e.target.value;
+            updateReveal(value);
+        });
+
+        function updateReveal(percentage) {
+            // Update the clip-path to reveal the bottom image
+            // 0% = top image covers everything
+            // 100% = bottom image fully revealed (top image pushed up)
+            const revealAmount = percentage;
+            topImg.style.clipPath = `inset(0 0 ${revealAmount}% 0)`;
+            
+            // Update divider line position
+            dividerLine.style.top = `${100 - revealAmount}%`;
+            
+            // Update percentage label
+            percentageLabel.textContent = `${Math.round(revealAmount)}%`;
+        }
+
+        // Initialize
+        updateReveal(50);
+    </script>
+</body>
+</html>
